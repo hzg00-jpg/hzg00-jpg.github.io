@@ -1,0 +1,201 @@
+---
+title: "Traffic analysis"
+description: |
+  Traffic Stop Analysis
+author: hzg00-jpg
+date: 12/3/2026
+format:
+  html:
+    code-fold: true
+    toc: false
+execute:
+  eval: true
+  warning: false
+  message: false
+---
+
+```{r}
+library(tidyverse)
+library(DBI)
+library(RMariaDB)
+
+Sys.setenv(MARIADB_TLS_DISABLE_PEER_VERIFICATION = 1)
+
+con_traffic <- DBI::dbConnect(
+
+  RMariaDB::MariaDB(),
+
+  dbname = "traffic",
+
+  host = Sys.getenv("TRAFFIC_HOST"),
+
+  user = Sys.getenv("TRAFFIC_USER"),
+
+  password = Sys.getenv("TRAFFIC_PWD")
+
+)
+```
+
+In this project, we will be analyzing whether or not citation rates differ between by sex across three California police departments: Oakland, San Diego, and San Francisco between the years of 2014 and 2015. The citation rate for this project looks at the chance of a citation *after* a driver has been pulled over.
+
+
+## Overall citation rates
+
+First, we use `FILTER` to include only traffic stops between 2014 and 2015, excluding records with missing sex or citation outcomes using `IN`. Since `citation_issued` returns either a `0` or a `1`, the citation rate can be calculated by simply taking the average. `GROUP BY` then calculates separate citation rates for male and female drivers, then we use `UNION` to combine the results from the three police departments. 
+
+```{sql}
+--| connection: con_traffic
+--| output.var: citation_rates
+
+SELECT
+    'San Diego' AS department,
+    subject_sex,
+    COUNT(*) AS total_stops,
+    AVG(citation_issued) * 100 AS citation_rate
+FROM ca_san_diego_2020_04_01
+WHERE type = 'vehicular'
+    AND subject_sex IN ('male', 'female')
+    AND citation_issued IN (0, 1)
+    AND date BETWEEN '2014-01-01' AND '2015-12-31'
+GROUP BY subject_sex
+
+UNION ALL
+
+SELECT
+    'San Francisco' AS department,
+    subject_sex,
+    COUNT(*) AS total_stops,
+    AVG(citation_issued) * 100 AS citation_rate
+FROM ca_san_francisco_2020_04_01
+WHERE type = 'vehicular'
+    AND subject_sex IN ('male', 'female')
+    AND citation_issued IN (0, 1)
+    AND date BETWEEN '2014-01-01' AND '2015-12-31'
+GROUP BY subject_sex
+
+UNION ALL
+
+SELECT
+    'Oakland' AS department,
+    subject_sex,
+    COUNT(*) AS total_stops,
+    AVG(citation_issued) * 100 AS citation_rate
+FROM ca_oakland_2020_04_01
+WHERE type = 'vehicular'
+    AND subject_sex IN ('male', 'female')
+    AND citation_issued IN (0, 1)
+    AND date BETWEEN '2014-01-01' AND '2015-12-31'
+GROUP BY subject_sex
+
+ORDER BY department, subject_sex;
+```
+
+```{r}
+ggplot(citation_rates,
+       aes(x = department, y = citation_rate, fill = subject_sex)) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, by = 5)
+  ) +
+  labs(
+    title = "Traffic Stop Citation Rates by Sex",
+    subtitle = "2014–2015",
+    x = "Police Department",
+    y = "Citation Rate (%)",
+    fill = "Sex"
+  ) +
+  theme_minimal()
+```
+
+From the plot, we can see female drivers have a higher chance of being receiving a citation after being pulled over by the Oakland and San Diego police department. The difference is about a 2.5% higher chance (additive) for the Oakland police department, and a 5% higher chance for the San Diego police department. Citation rates are pretty equal for San Fransisco police department.
+
+# Citation rates over time (monthly)
+
+First, we use `FILTER` to include only traffic stops between 2014 and 2015, excluding records with missing sex or citation outcomes using `IN`. Then, we use `DATE_FORMAT()` to extract the month and year of each traffic stop and group the records by both sex and month. Since `citation_issued` returns either a `0` or a `1`, the citation rate can be calculated by simply taking the average. `GROUP BY` then calculates separate citation rates for male and female drivers, then we use `UNION` to combine the results from the three police departments. 
+
+```{sql}
+--| connection: con_traffic
+--| output.var: monthly_rates
+
+SELECT
+    'San Diego' AS department,
+    subject_sex,
+    DATE_FORMAT(date, '%Y-%m-01') AS month,
+    COUNT(*) AS total_stops,
+    AVG(citation_issued) * 100 AS citation_rate
+FROM ca_san_diego_2020_04_01
+WHERE type = 'vehicular'
+    AND subject_sex IN ('male', 'female')
+    AND citation_issued IN (0, 1)
+    AND date BETWEEN '2014-01-01' AND '2015-12-31'
+GROUP BY subject_sex, month
+
+UNION ALL
+
+SELECT
+    'San Francisco' AS department,
+    subject_sex,
+    DATE_FORMAT(date, '%Y-%m-01') AS month,
+    COUNT(*) AS total_stops,
+    AVG(citation_issued) * 100 AS citation_rate
+FROM ca_san_francisco_2020_04_01
+WHERE type = 'vehicular'
+    AND subject_sex IN ('male', 'female')
+    AND citation_issued IN (0, 1)
+    AND date BETWEEN '2014-01-01' AND '2015-12-31'
+GROUP BY subject_sex, month
+
+UNION ALL
+
+SELECT
+    'Oakland' AS department,
+    subject_sex,
+    DATE_FORMAT(date, '%Y-%m-01') AS month,
+    COUNT(*) AS total_stops,
+    AVG(citation_issued) * 100 AS citation_rate
+FROM ca_oakland_2020_04_01
+WHERE type = 'vehicular'
+    AND subject_sex IN ('male', 'female')
+    AND citation_issued IN (0, 1)
+    AND date BETWEEN '2014-01-01' AND '2015-12-31'
+GROUP BY subject_sex, month
+
+ORDER BY department, subject_sex, month;
+```
+
+```{r}
+ggplot(monthly_rates,
+       aes(x = as.Date(month),
+           y = citation_rate,
+           color = subject_sex)) +
+  geom_line() +
+  facet_wrap(~ department, ncol = 1) +
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, by = 20)
+    ) +
+  scale_x_date(
+    date_breaks = "4 months",
+    date_labels = "%b %Y"
+  ) +
+  labs(
+    title = "Monthly Traffic Stop Citation Rates by Sex",
+    subtitle = "2014–2015",
+    x = "Month",
+    y = "Citation Rate (%)",
+    color = "Sex"
+  ) +
+  theme_minimal()
+```
+
+From the plot, we can see that the citation rate for male and female drivers are pretty equal over time from all three departments, with Oakland having the higest flucuation of citation rates between months. 
+
+## Conclusion
+
+This project examined overall and monthly citation rates between male and female drivers across three California police departments. Female drivers had higher overall citation rates in Oakland and San Diego, while citation rates were nearly identical in San Francisco. The monthly analysis showed that differences in citation rates were more consistent in San Diego and San Fransisco and fluctuated more frequently in Oakland. A possible limitation of this data analysis is that, although we did see slight differences in citation rates by sex, this analysis does not account for other factors, such as the reason for the traffic stop or the severity of the violation.
+
+## References
+E. Pierson, C. Simoiu, J. Overgoor, S. Corbett-Davies, D. Jenson, A. Shoemaker, V. Ramachandran, P. Barghouty, C. Phillips, R. Shroff, and S. Goel. “A large-scale analysis of racial disparities in police stops across the United States”. *Nature Human Behaviour*, Vol. 4, 2020. https://doi.org/10.1038/s41562-020-0858-1
+
+Stanford Open Policing Project. https://openpolicing.stanford.edu/data/

@@ -9,6 +9,7 @@ format:
     code-fold: true
     toc: false
 execute:
+  freeze: true
   warning: false
   message: false
 ---

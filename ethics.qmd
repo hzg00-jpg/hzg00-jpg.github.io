@@ -1,7 +1,7 @@
 ---
 title: "Ethics analysis"
 description: |
-  A look into ethic: How Companies Learn Your Secrets
+  A look into ethics: How Companies Learn Your Secrets
 author: hzg00-jpg
 date: 11/16/2026
 format:
@@ -40,3 +40,11 @@ Overall, Target's usage of customer data benefited themselves more than its cust
 ## Conclusion
 
 Target's use of customer data demonstrates how data science can be used to benefit companies while raising ethical concerns for their customers. By analyzing purchasing patterns, Target was able to predict sensitive information and use that information to increase sales. While customers might have benefited from receiving relevant advertisements and coupons, they had little control over how their information was being used and faced potential privacy risks. In its pursuit of greater profits, Target demonstrated the power it had over its customers through data collection and analysis. This example shows the importance of informed consent and protecting the privacy and security of individuals, especially when personal information is used in ways that customers may not expect.
+
+## References
+
+Duhigg, C. (2012, February 16). How companies learn your secrets. The New York Times Magazine. https://www.nytimes.com/2012/02/19/magazine/shopping-habits.html
+
+Target Corporation. (2026, August 15). Target privacy policy. https://www.target.com/c/target-privacy-policy/-/N-4sr7p
+
+Data for Democracy. (n.d.). Data values and principles. https://datapractices.org/manifesto/

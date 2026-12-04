@@ -22,6 +22,8 @@ website:
             href: binary.qmd
           - text: "Ethics"
             href: ethics.qmd
+          - text: "Traffic analysis"
+            href: traffic.qmd
 
 format:
   html:
